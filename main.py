@@ -6,6 +6,7 @@ import math
 from settings import *
 
 pygame.init()
+pygame.mouse.set_visible(False)
 
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption(TITLE)
@@ -38,6 +39,30 @@ ship_speed = SHIP_SPEED
 health = MAX_HEALTH
 invulnerability_timer = 0
 game_over = False
+
+# ship rotation and movement
+ship_angle = 0
+ship_rotation_speed = 360
+ship_velocity = pygame.Vector2(0, 0)
+
+# ship acceleration
+SHIP_ACCELERATION = 500
+SHIP_MAX_SPEED = 600
+SHIP_FRICTION = 0.98
+
+# Shooting
+projectiles = []
+PROJECTILE_SPEED = 900
+SHOOT_COOLDOWN = 0.25
+shoot_timer = 0
+
+# Combat statistics
+score = 0
+shots_fired = 0
+shots_hit = 0
+
+# Effects
+particles = []
 
 
 class Asteroid:
@@ -108,12 +133,7 @@ for i in range(1000):
      asteroids.append(Asteroid(x, y, radius))
     
 
-def draw_ship(x, y, mouse_pos):
-
-    dx = mouse_pos[0] - x
-    dy = mouse_pos[1] - y
-
-    angle = math.atan2(dy, dx) + math.pi / 2
+def draw_ship(x, y, angle):
 
     points = [
         (0, -SHIP_SIZE),
@@ -124,16 +144,20 @@ def draw_ship(x, y, mouse_pos):
 
     rotated_points = []
 
+    angle_rad = math.radians(angle)
+
     for px, py in points:
-        rx = px * math.cos(angle) - py * math.sin(angle)
-        ry = px * math.sin(angle) + py * math.cos(angle)
 
-        rotated_points.append((int(x + rx), int(y + ry)))
+        rx = px * math.cos(angle_rad) - py * math.sin(angle_rad)
+        ry = px * math.sin(angle_rad) + py * math.cos(angle_rad)
 
-    if len(rotated_points) >= 3:
-        pygame.draw.polygon(screen, CYAN, rotated_points)
-        pygame.draw.polygon(screen, WHITE, rotated_points, 2)
+        rotated_points.append((
+            int(x + rx),
+            int(y + ry)
+        ))
 
+    pygame.draw.polygon(screen, CYAN, rotated_points)
+    pygame.draw.polygon(screen, WHITE, rotated_points, 2)
 
 
 running = True
@@ -146,34 +170,65 @@ while running:
 
         if event.type == pygame.QUIT:
             running = False
+
+        if event.type == pygame.KEYDOWN:
+
+         if event.key == pygame.K_r and game_over:
+
+            # Reset player
+            ship_x = WORLD_WIDTH / 2
+            ship_y = WORLD_HEIGHT / 2
+            ship_velocity = pygame.Vector2(0, 0)
+            ship_angle = 0
+
+            # Reset health
+            health = MAX_HEALTH
+            invulnerability_timer = 0
+
+            # Reset game
+            game_over = False
+            score = 0
+
+            # Clear objects
+            projectiles.clear()
+            particles.clear()
+
+
+
+
     # Keyboard movement
     keys = pygame.key.get_pressed()
 
-    move_x = 0
-    move_y = 0
+ # Get mouse position
+    mouse_x, mouse_y = pygame.mouse.get_pos()
 
+ # Calculate direction towards mouse
+    dx = mouse_x - WIDTH / 2
+    dy = mouse_y - HEIGHT / 2
+
+ # Rotate ship towards mouse
+    ship_angle = math.degrees(math.atan2(dx, -dy))
+    
+ # Forward acceleration
     if keys[pygame.K_w]:
-        move_y -= 1
 
-    if keys[pygame.K_s]:
-        move_y += 1
+     angle_rad = math.radians(ship_angle)
 
-    if keys[pygame.K_a]:
-        move_x -= 1
+     acceleration_x = math.sin(angle_rad) * SHIP_ACCELERATION    
+     acceleration_y = -math.cos(angle_rad) * SHIP_ACCELERATION
+     ship_velocity.x += acceleration_x * dt    
+     ship_velocity.y += acceleration_y * dt
+    # Limit maximum speed
+    if ship_velocity.length() > SHIP_MAX_SPEED:
+            ship_velocity.scale_to_length(SHIP_MAX_SPEED)
 
-    if keys[pygame.K_d]:
-        move_x += 1
+     # Apply friction
+    else:
+        ship_velocity *= SHIP_FRICTION ** (dt * 60)
 
-    # Prevent diagonal movement being faster
-    movement = pygame.Vector2(move_x, move_y)
-
-    if movement.length() > 0:
-        movement = movement.normalize()
-
-    if not game_over:
-
-        ship_x += movement.x * ship_speed * dt    
-        ship_y += movement.y * ship_speed * dt
+ # Move ship
+    ship_x += ship_velocity.x * dt
+    ship_y += ship_velocity.y * dt
     
     # Keep ship inside screen
     ship_x = max(SHIP_SIZE, min(WORLD_WIDTH - SHIP_SIZE, ship_x))
@@ -235,7 +290,7 @@ while running:
      Asteroid.draw(screen, camera_x, camera_y)
 
     # Draw spaceship
-    draw_ship(WIDTH / 2, HEIGHT / 2, pygame.mouse.get_pos())
+    draw_ship(WIDTH / 2, HEIGHT / 2, ship_angle)
 
     # Health bar
     pygame.draw.rect(
