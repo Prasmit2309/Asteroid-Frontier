@@ -29,8 +29,8 @@ for i in range(180):
 
 
 # ship starting position
-ship_x = WIDTH / 2
-ship_y = HEIGHT / 2
+ship_x = WORLD_WIDTH / 2
+ship_y = WORLD_HEIGHT / 2
 
 ship_speed = SHIP_SPEED
 
@@ -68,16 +68,16 @@ class Asteroid:
 
         # Wrap around screen edges
         if self.x < -self.radius:
-            self.x = WIDTH + self.radius
-        elif self.x > WIDTH + self.radius:
+            self.x = WORLD_WIDTH + self.radius
+        elif self.x > WORLD_WIDTH + self.radius:
             self.x = -self.radius
 
         if self.y < -self.radius:
-            self.y = HEIGHT + self.radius
-        elif self.y > HEIGHT + self.radius:
+            self.y = WORLD_HEIGHT + self.radius
+        elif self.y > WORLD_HEIGHT + self.radius:
             self.y = -self.radius
     
- def draw(self, surface):
+ def draw(self, surface, camera_x, camera_y):
 
     rotated_points = []
 
@@ -87,8 +87,8 @@ class Asteroid:
             rx = px * math.cos(angle) - py * math.sin(angle)
             ry = px * math.sin(angle) + py * math.cos(angle)
             rotated_points.append((
-            int(self.x + rx),
-            int(self.y + ry) ))
+            int(self.x + rx - camera_x),
+            int(self.y + ry - camera_y) ))
 
     pygame.draw.polygon(surface, self.color, rotated_points)
     pygame.draw.polygon(surface, (160, 165, 180), rotated_points, 2)
@@ -96,10 +96,10 @@ class Asteroid:
 # create the asteroids
 asteroids = []
 
-for i in range(18):
-     x = random.randint(0, WIDTH)
-     y = random.randint(0, HEIGHT)
-     radius = random.randint(18,42)
+for i in range(1000):
+     x = random.randint(0, WORLD_WIDTH)
+     y = random.randint(0, WORLD_HEIGHT)
+     radius = random.randint(18,55)
      asteroids.append(Asteroid(x, y, radius))
     
 
@@ -167,9 +167,16 @@ while running:
 
     ship_x += movement.x * ship_speed * dt    
     ship_y += movement.y * ship_speed * dt
-        # Keep ship inside screen
-    ship_x = max(SHIP_SIZE, min(WIDTH - SHIP_SIZE, ship_x))
-    ship_y = max(SHIP_SIZE, min(HEIGHT - SHIP_SIZE, ship_y))
+    
+    # Keep ship inside screen
+    ship_x = max(SHIP_SIZE, min(WORLD_WIDTH - SHIP_SIZE, ship_x))
+    ship_y = max(SHIP_SIZE, min(WORLD_HEIGHT - SHIP_SIZE, ship_y))
+
+    # camera follows ship
+    
+    camera_x = max(0,min(ship_x - WIDTH / 2, WORLD_WIDTH - WIDTH))
+    camera_y = max(0,min(ship_y - HEIGHT / 2, WORLD_HEIGHT - HEIGHT))
+    
 
     # Draw background
     screen.fill(BACKGROUND)
@@ -180,15 +187,21 @@ while running:
     
 
     # Draw stars
+    
     for x, y, size in stars:
-                    pygame.draw.circle(screen, WHITE, (x, y), size)
+     pygame.draw.circle(
+        screen,
+        WHITE,
+        (x, y),
+        size
+    )
 
     # Draw asteroids
     for Asteroid in asteroids:
-     Asteroid.draw(screen)
+     Asteroid.draw(screen, camera_x, camera_y)
 
     # Draw spaceship
-    draw_ship(ship_x, ship_y, pygame.mouse.get_pos())
+    draw_ship(WIDTH / 2, HEIGHT / 2, pygame.mouse.get_pos())
 
     # FPS counter
     fps_text = font.render(
@@ -197,6 +210,15 @@ while running:
              WHITE    )
 
     screen.blit(fps_text, (15, 15))
+
+    position_text = font.render(
+     f"X: {int(ship_x)}  Y: {int(ship_y)}",
+      True,
+       WHITE
+      )
+
+    screen.blit(position_text, (15, 45))
+    
 
     pygame.display.flip()
 

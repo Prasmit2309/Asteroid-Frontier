@@ -1,12 +1,16 @@
-WIDTH = 1100
-HEIGHT = 700
-FPS = 60
+WIDTH = 1920
+HEIGHT = 1080
+FPS = 120
 
 TITLE = "Asteroid Frontier"
 
+# world dimensions
+WORLD_WIDTH = 15000
+WORLD_HEIGHT = 15000
+
 #ship settings
-SHIP_SPEED = 300
-SHIP_SIZE = 20
+SHIP_SPEED = 350
+SHIP_SIZE = 50
 
 
 # Colours
