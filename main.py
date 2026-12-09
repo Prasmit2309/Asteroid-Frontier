@@ -34,6 +34,11 @@ ship_y = WORLD_HEIGHT / 2
 
 ship_speed = SHIP_SPEED
 
+# player health
+health = MAX_HEALTH
+invulnerability_timer = 0
+game_over = False
+
 
 class Asteroid:
 
@@ -165,8 +170,10 @@ while running:
     if movement.length() > 0:
         movement = movement.normalize()
 
-    ship_x += movement.x * ship_speed * dt    
-    ship_y += movement.y * ship_speed * dt
+    if not game_over:
+
+        ship_x += movement.x * ship_speed * dt    
+        ship_y += movement.y * ship_speed * dt
     
     # Keep ship inside screen
     ship_x = max(SHIP_SIZE, min(WORLD_WIDTH - SHIP_SIZE, ship_x))
@@ -181,9 +188,36 @@ while running:
     # Draw background
     screen.fill(BACKGROUND)
 
-    #asteroids update
-    for Asteroid in asteroids:
-         Asteroid.update(dt)
+    #asteroids update and check collisions:
+
+    if not game_over:
+
+        for asteroid in asteroids:
+         asteroid.update(dt)
+
+    # Reduce damage cooldown
+    if invulnerability_timer > 0:
+        invulnerability_timer -= dt
+    # Check collisions
+    for asteroid in asteroids:
+
+     distance = math.hypot(
+     ship_x - asteroid.x,
+     ship_y - asteroid.y
+        )
+
+     if distance < SHIP_SIZE + asteroid.radius:
+
+            if invulnerability_timer <= 0:
+
+                health -= COLLISION_DAMAGE                
+                invulnerability_timer = DAMAGE_COOLDOWN
+            
+                if health <= 0:
+                    health = 0
+                    game_over = True
+                    break
+
     
 
     # Draw stars
@@ -203,6 +237,35 @@ while running:
     # Draw spaceship
     draw_ship(WIDTH / 2, HEIGHT / 2, pygame.mouse.get_pos())
 
+    # Health bar
+    pygame.draw.rect(
+    screen,
+    (70, 20, 20),
+        (15, 80, 250, 22)
+            )
+
+    pygame.draw.rect(
+     screen,
+    (50, 220, 100),
+        (15, 80, 250 * (health / MAX_HEALTH), 22)
+            )
+
+    pygame.draw.rect(
+        screen,
+        WHITE,
+        (15, 80, 250, 22),
+        2
+        )
+
+    health_text = font.render(
+        f"Health: {health}/{MAX_HEALTH}",
+        True,
+            WHITE)
+
+    screen.blit(health_text, (15, 108))
+
+
+
     # FPS counter
     fps_text = font.render(
      f"FPS: {int(clock.get_fps())}",
@@ -218,6 +281,35 @@ while running:
       )
 
     screen.blit(position_text, (15, 45))
+
+ # Game over screen
+    if game_over:
+
+        overlay = pygame.Surface((WIDTH, HEIGHT))
+        overlay.set_alpha(180)
+        overlay.fill((0, 0, 0))
+
+        screen.blit(overlay, (0, 0))
+
+        game_over_text = pygame.font.SysFont(
+            "Arial", 65, bold=True
+        ).render("GAME OVER", True, (255, 70, 70))
+
+        restart_text = font.render(
+            "Press R to restart",
+            True,
+            WHITE
+        )
+
+        screen.blit(
+            game_over_text,
+            game_over_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 40))
+        )
+
+        screen.blit(
+            restart_text,
+            restart_text.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 35))
+        )
     
 
     pygame.display.flip()
