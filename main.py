@@ -11,6 +11,14 @@ pygame.mouse.set_visible(False)
 screen = pygame.display.set_mode((WIDTH, HEIGHT))
 pygame.display.set_caption(TITLE)
 
+ship_image = pygame.image.load(
+    "assets/spaceship.png"
+).convert_alpha()
+
+ship_image = pygame.transform.scale(
+    ship_image, (120, 150)
+)
+
 clock = pygame.time.Clock()
 font = pygame.font.SysFont("Arial", 20)
 
@@ -308,29 +316,16 @@ for i in range(1000):
 
 def draw_ship(x, y, angle):
 
-    points = [
-        (0, -SHIP_SIZE),
-        (-13, 14),
-        (0, 8),
-        (13, 14)
-    ]
+    rotated_ship = pygame.transform.rotate(
+        ship_image,
+        -angle
+    )
 
-    rotated_points = []
+    ship_rect = rotated_ship.get_rect(
+        center=(int(x), int(y))
+    )
 
-    angle_rad = math.radians(angle)
-
-    for px, py in points:
-
-        rx = px * math.cos(angle_rad) - py * math.sin(angle_rad)
-        ry = px * math.sin(angle_rad) + py * math.cos(angle_rad)
-
-        rotated_points.append((
-            int(x + rx),
-            int(y + ry)
-        ))
-
-    pygame.draw.polygon(screen, CYAN, rotated_points)
-    pygame.draw.polygon(screen, WHITE, rotated_points, 2)
+    screen.blit(rotated_ship, ship_rect)
 
 
 running = True
