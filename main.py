@@ -123,6 +123,179 @@ class Asteroid:
     pygame.draw.polygon(surface, self.color, rotated_points)
     pygame.draw.polygon(surface, (160, 165, 180), rotated_points, 2)
 
+
+# Projectiles 
+
+class Projectile:
+
+    def __init__(self, x, y, angle):
+
+        self.x = x        
+        self.y = y        
+        self.radius = 4
+        self.life = 1.5
+
+        angle_rad = math.radians(angle)
+
+        self.velocity = pygame.Vector2(
+         math.sin(angle_rad) * PROJECTILE_SPEED,
+         -math.cos(angle_rad) * PROJECTILE_SPEED        
+     )
+
+    def update(self, dt):
+
+        self.x += self.velocity.x * dt        
+        self.y += self.velocity.y * dt
+        self.life -= dt
+    def draw(self, surface, camera_x, camera_y):
+
+        screen_x = int(self.x - camera_x)
+        screen_y = int(self.y - camera_y)
+
+        pygame.draw.circle(
+        surface,CYAN,(screen_x, screen_y),self.radius)
+
+
+# PARTICLE CLASS
+
+class Particle:
+
+    def __init__(self, x, y):
+
+        self.x = x        
+        self.y = y
+        self.velocity = pygame.Vector2(
+        random.uniform(-180, 180),
+        random.uniform(-180, 180)
+        )
+
+        self.radius = random.randint(2, 5)
+        self.life = random.uniform(0.4, 0.9)
+
+    def update(self, dt):
+
+        self.x += self.velocity.x * dt        
+        self.y += self.velocity.y * dt
+        self.life -= dt
+    def draw(self, surface, camera_x, camera_y):
+
+        if self.life <= 0:
+                        return
+        screen_x = int(self.x - camera_x)
+        screen_y = int(self.y - camera_y)
+
+        size = max(1, int(self.radius * self.life))
+
+        pygame.draw.circle(
+        surface,
+        (255, 170, 70),
+        (screen_x, screen_y),
+        size
+        )
+
+
+# CREATE EXPLOSION
+
+def create_explosion(x, y):
+
+    for i in range(15):
+        particles.append(Particle(x, y))
+
+
+# FIRE PROJECTILE
+
+def fire_projectile(x, y, angle):
+
+    angle_rad = math.radians(angle)
+
+    start_x = x + math.sin(angle_rad) * SHIP_SIZE    
+    start_y = y - math.cos(angle_rad) * SHIP_SIZE
+    return Projectile(start_x, start_y, angle)
+
+
+# UPDATE COMBAT
+
+def update_combat(dt):
+
+    global score, shots_hit
+
+    for projectile in projectiles[:]:
+
+        projectile.update(dt)
+
+        if projectile.life <= 0:
+            projectiles.remove(projectile)
+            continue
+
+        for asteroid in asteroids[:]:
+
+            distance = math.hypot(
+                projectile.x - asteroid.x,
+                projectile.y - asteroid.y
+            )
+
+            if distance >= projectile.radius + asteroid.radius:
+                continue
+
+            projectiles.remove(projectile)
+            asteroids.remove(asteroid)
+
+            # Award points
+            score += 10
+            shots_hit += 1
+
+            # Create explosion
+            create_explosion(
+                asteroid.x,
+                asteroid.y
+            )
+
+            # Split large asteroids
+            if asteroid.radius > 30:
+
+                new_radius = asteroid.radius // 2
+
+                for i in range(2):
+
+                    new_asteroid = Asteroid(
+                        asteroid.x + random.randint(-15, 15),
+                        asteroid.y + random.randint(-15, 15),
+                        new_radius
+                    )
+
+                    asteroids.append(new_asteroid)
+
+            break
+
+    return score, shots_hit
+
+# UPDATE PARTICLES
+
+def update_particles(dt):
+
+    for particle in particles[:]:
+
+        particle.update(dt)
+
+        if particle.life <= 0:
+            particles.remove(particle)
+
+
+# DRAW PROJECTILES
+
+def draw_projectiles():
+
+    for projectile in projectiles:
+     projectile.draw(screen, camera_x, camera_y)
+
+
+# DRAW PARTICLES
+
+def draw_particles():
+
+    for particle in particles:
+     particle.draw(screen, camera_x, camera_y)
+
 # create the asteroids
 asteroids = []
 
@@ -196,8 +369,26 @@ while running:
 
 
 
-    # Keyboard movement
+ # Keyboard movement
     keys = pygame.key.get_pressed()
+
+    # Shooting 
+    if not game_over:
+
+        if shoot_timer > 0:
+            shoot_timer -= dt
+    if keys[pygame.K_SPACE] and shoot_timer <= 0:
+
+        projectiles.append(
+        fire_projectile(
+        ship_x,
+        ship_y,
+        ship_angle            
+            )
+        )
+
+        shots_fired += 1
+        shoot_timer = SHOOT_COOLDOWN
 
  # Get mouse position
     mouse_x, mouse_y = pygame.mouse.get_pos()
@@ -273,6 +464,14 @@ while running:
                     game_over = True
                     break
 
+    # Combat updates
+    
+    if not game_over:
+
+        update_combat(dt)
+
+        update_particles(dt)
+
     
 
     # Draw stars
@@ -286,8 +485,11 @@ while running:
     )
 
     # Draw asteroids
-    for Asteroid in asteroids:
-     Asteroid.draw(screen, camera_x, camera_y)
+    for asteroid in asteroids:
+     asteroid.draw(screen, camera_x, camera_y)
+
+    draw_projectiles()
+    draw_particles()
 
     # Draw spaceship
     draw_ship(WIDTH / 2, HEIGHT / 2, ship_angle)
@@ -320,6 +522,16 @@ while running:
     screen.blit(health_text, (15, 108))
 
 
+    #score
+    score_text = font.render(
+    f"Score: {score}",
+    True,
+    WHITE
+    )
+
+    screen.blit(score_text, (15, 75))
+
+
 
     # FPS counter
     fps_text = font.render(
@@ -329,6 +541,8 @@ while running:
 
     screen.blit(fps_text, (15, 15))
 
+
+    #position
     position_text = font.render(
      f"X: {int(ship_x)}  Y: {int(ship_y)}",
       True,

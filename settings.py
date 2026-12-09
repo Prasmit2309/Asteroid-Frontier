@@ -1,5 +1,5 @@
-WIDTH = 1920
-HEIGHT = 1080
+WIDTH = 1700
+HEIGHT = 900
 FPS = 120
 
 TITLE = "Asteroid Frontier"
