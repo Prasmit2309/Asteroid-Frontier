@@ -14,7 +14,7 @@ clock = pygame.time.Clock()
 font = pygame.font.SysFont("Arial", 20)
 
 
-# Create background stars
+# create background stars
 stars = []
 
 for i in range(180):
@@ -25,13 +25,83 @@ for i in range(180):
     stars.append((x, y, size))
 
 
-# Ship starting position
+     
+
+
+# ship starting position
 ship_x = WIDTH / 2
 ship_y = HEIGHT / 2
 
 ship_speed = SHIP_SPEED
 
 
+class Asteroid:
+
+ def __init__(self, x, y, radius):
+        self.x = x        
+        self.y = y        
+        self.radius = radius
+        self.angle = random.uniform(0, 360)
+        self.rotation_speed = random.uniform(-30, 30)
+
+        self.speed_x = random.uniform(-15, 15)
+        self.speed_y = random.uniform(-15, 15)
+
+        self.color = random.choice([
+            (100, 105, 120),
+            (125, 115, 105),
+            (85, 95, 110)
+        ])
+
+        self.points = []
+        for i in range(10):
+            angle = (i / 10) * math.pi * 2
+            distance = radius * random.uniform(0.75, 1.15)
+            px = math.cos(angle) * distance            
+            py = math.sin(angle) * distance
+            self.points.append((px, py))
+
+ def update(self, dt):
+        self.x += self.speed_x * dt
+        self.y += self.speed_y * dt
+        self.angle += self.rotation_speed * dt
+
+        # Wrap around screen edges
+        if self.x < -self.radius:
+            self.x = WIDTH + self.radius
+        elif self.x > WIDTH + self.radius:
+            self.x = -self.radius
+
+        if self.y < -self.radius:
+            self.y = HEIGHT + self.radius
+        elif self.y > HEIGHT + self.radius:
+            self.y = -self.radius
+    
+ def draw(self, surface):
+
+    rotated_points = []
+
+    angle = math.radians(self.angle)
+
+    for px, py in self.points:
+            rx = px * math.cos(angle) - py * math.sin(angle)
+            ry = px * math.sin(angle) + py * math.cos(angle)
+            rotated_points.append((
+            int(self.x + rx),
+            int(self.y + ry) ))
+
+    pygame.draw.polygon(surface, self.color, rotated_points)
+    pygame.draw.polygon(surface, (160, 165, 180), rotated_points, 2)
+
+# create the asteroids
+asteroids = []
+
+for i in range(18):
+     x = random.randint(0, WIDTH)
+     y = random.randint(0, HEIGHT)
+     radius = random.randint(18,42)
+     asteroids.append(Asteroid(x, y, radius))
+    
 
 def draw_ship(x, y, mouse_pos):
 
@@ -71,29 +141,29 @@ while running:
 
         if event.type == pygame.QUIT:
             running = False
-# Keyboard movement
+    # Keyboard movement
     keys = pygame.key.get_pressed()
 
     move_x = 0
     move_y = 0
 
     if keys[pygame.K_w]:
-                  move_y -= 1
+        move_y -= 1
 
     if keys[pygame.K_s]:
-                   move_y += 1
+        move_y += 1
 
     if keys[pygame.K_a]:
-                   move_x -= 1
+        move_x -= 1
 
     if keys[pygame.K_d]:
-                    move_x += 1
+        move_x += 1
 
     # Prevent diagonal movement being faster
     movement = pygame.Vector2(move_x, move_y)
 
     if movement.length() > 0:
-                    movement = movement.normalize()
+        movement = movement.normalize()
 
     ship_x += movement.x * ship_speed * dt    
     ship_y += movement.y * ship_speed * dt
@@ -104,9 +174,18 @@ while running:
     # Draw background
     screen.fill(BACKGROUND)
 
+    #asteroids update
+    for Asteroid in asteroids:
+         Asteroid.update(dt)
+    
+
     # Draw stars
     for x, y, size in stars:
                     pygame.draw.circle(screen, WHITE, (x, y), size)
+
+    # Draw asteroids
+    for Asteroid in asteroids:
+     Asteroid.draw(screen)
 
     # Draw spaceship
     draw_ship(ship_x, ship_y, pygame.mouse.get_pos())
